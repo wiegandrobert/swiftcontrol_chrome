@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Click → MyWhoosh</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b35; --text: #e7e9ee;
+    --muted: #8b93a3; --accent: #ff6a1a; --ok: #3ccf7a; --warn: #f2b33d; --bad: #ef5350;
+    --up: #ff6a1a; --down: #3b9cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; padding: 18px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+    border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 13px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .spacer { flex: 1; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
+    gap: 20px; padding: 24px 28px; max-width: 1200px; margin: 0 auto;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+  }
+  section h2 {
+    margin: 0 0 14px; font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; color: var(--muted);
+  }
+  button {
+    font: inherit; color: var(--text); background: #222733; border: 1px solid #323846;
+    border-radius: 9px; padding: 8px 14px; cursor: pointer;
+  }
+  button:hover { background: #2a303d; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pad {
+    border-radius: 14px; border: 2px solid var(--line); padding: 22px 18px; text-align: center;
+    transition: background .08s, border-color .08s, transform .08s;
+  }
+  .pad .sym { font-size: 56px; font-weight: 300; line-height: 1; }
+  .pad .lbl { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .pad .key {
+    display: inline-block; margin-top: 10px; padding: 2px 10px; border-radius: 6px;
+    border: 1px solid #3a4150; font: 600 13px ui-monospace, Menlo, monospace;
+  }
+  .pad.down.on { background: rgba(59,156,255,.16); border-color: var(--down); transform: scale(.98); }
+  .pad.up.on   { background: rgba(255,106,26,.16); border-color: var(--up); transform: scale(.98); }
+  .pad.flash { animation: flash .25s; }
+  @keyframes flash { from { box-shadow: 0 0 0 6px rgba(255,255,255,.15); } to { box-shadow: 0 0 0 0 transparent; } }
+
+  .stats { display: flex; gap: 28px; margin-top: 18px; color: var(--muted); font-size: 13px; }
+  .stats b { display: block; color: var(--text); font-size: 22px; font-variant-numeric: tabular-nums; }
+
+  .ctrl-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .ctrl {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #12151b;
+  }
+  .ctrl .name { font-weight: 600; }
+  .ctrl .meta { color: var(--muted); font-size: 12.5px; }
+  .ctrl .btns { display: flex; gap: 6px; }
+  .ctrl .mini {
+    width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line);
+    display: grid; place-items: center; font-weight: 600; color: var(--muted);
+  }
+  .ctrl .mini.on.p { background: var(--up); color: #fff; border-color: var(--up); }
+  .ctrl .mini.on.m { background: var(--down); color: #fff; border-color: var(--down); }
+  .empty { color: var(--muted); font-size: 14px; padding: 8px 0 14px; }
+
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .form input[type=text], .form input[type=number] {
+    font: 14px ui-monospace, Menlo, monospace; color: var(--text); background: #12151b;
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  }
+  .form .check { flex-direction: row; align-items: center; gap: 8px; grid-column: 1 / -1; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+  #log {
+    height: 220px; overflow: auto; margin: 0; padding: 10px 12px; background: #0b0d11;
+    border: 1px solid var(--line); border-radius: 10px;
+    font: 12px/1.5 ui-monospace, Menlo, monospace; color: #b9c0cc; white-space: pre-wrap;
+  }
+  #log .t { color: #5d6575; } #log .e { color: var(--bad); } #log .s { color: var(--ok); }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .banner {
+    margin: 16px 28px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid #5a3a1a;
+    background: #2a1d12; color: #ffd2b0; font-size: 14px; display: none;
+  }
+  kbd { font: 12px ui-monospace, Menlo, monospace; padding: 1px 6px; border: 1px solid #3a4150; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Zwift Click <span>→</span> MyWhoosh</h1>
+  <div class="spacer"></div>
+  <div class="pill" title="Local key helper (keyhelper.py)"><span class="dot" id="helperDot"></span><span id="helperText">Helper: connecting…</span></div>
+  <div class="pill"><span class="dot" id="bleDot"></span><span id="bleText">No controller</span></div>
+</header>
+
+<div class="banner" id="banner"></div>
+
+<main>
+  <div style="display:flex; flex-direction:column; gap:20px; min-width:0">
+    <section>
+      <h2>Shifting</h2>
+      <div class="pads">
+        <div class="pad down" id="padMinus">
+          <div class="sym">−</div>
+          <div class="lbl">Shift down · easier</div>
+          <div class="key" id="keyMinus">I</div>
+        </div>
+        <div class="pad up" id="padPlus">
+          <div class="sym">+</div>
+          <div class="lbl">Shift up · harder</div>
+          <div class="key" id="keyPlus">K</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div><b id="statShifts">0</b>shifts sent</div>
+        <div><b id="statNet">0</b>net gears</div>
+        <div><b id="statLast">–</b>last</div>
+      </div>
+      <p class="hint">Keys go to the <b>frontmost app</b>: after connecting, click into the MyWhoosh window. This tab can stay in the background.</p>
+    </section>
+
+    <section>
+      <h2>Log</h2>
+      <pre id="log"></pre>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">
+          <input type="checkbox" id="debug"> Show raw BLE messages
+        </label>
+        <div class="spacer"></div>
+        <button id="clearLog">Clear</button>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:20px; min-width:0">
+    <section>
+      <h2>Controllers</h2>
+      <div class="ctrl-list" id="ctrlList"></div>
+      <button class="primary" id="addBtn">Connect controller</button>
+      <p class="hint">Press a button on the Click to wake it, then pick it in Chrome's list. Click v2 has two halves: connect each one. Close Zwift / Companion first, since the Click only accepts one connection.</p>
+    </section>
+
+    <section>
+      <h2>Key mapping</h2>
+      <div class="form">
+        <label>Click + (shift up)<input type="text" id="cfgPlus" maxlength="12"></label>
+        <label>Click − (shift down)<input type="text" id="cfgMinus" maxlength="12"></label>
+        <label>Repeat after (s, 0 = off)<input type="number" id="cfgDelay" min="0" step="0.05"></label>
+        <label>Repeat every (s)<input type="number" id="cfgInterval" min="0.05" step="0.05"></label>
+        <label class="check"><input type="checkbox" id="cfgSwap"> Swap + and −</label>
+      </div>
+      <p class="hint">MyWhoosh default: <kbd>K</kbd> shift up, <kbd>I</kbd> shift down. Special keys by name, e.g. <kbd>page_up</kbd>, <kbd>up</kbd>, <kbd>space</kbd>.</p>
+      <div class="row">
+        <button id="testMinus">Test − in 3 s</button>
+        <button id="testPlus">Test + in 3 s</button>
+        <button id="resetCfg">Reset</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- constants
+const ZWIFT_COMPANY_ID = 0x094A;
+const SERVICE_V1 = "00000001-19ca-4651-86e5-fa29dcdd09d1";
+const SERVICE_V2 = "0000fc82-0000-1000-8000-00805f9b34fb";
+const CH_ASYNC   = "00000002-19ca-4651-86e5-fa29dcdd09d1"; // notify: buttons
+const CH_SYNC_RX = "00000003-19ca-4651-86e5-fa29dcdd09d1"; // write: commands
+const CH_SYNC_TX = "00000004-19ca-4651-86e5-fa29dcdd09d1"; // indicate: replies
+
+const RIDE_ON = new TextEncoder().encode("RideOn");
+const CLICK_V2_START = new Uint8Array([0xFF, 0x04, 0x00]);
+
+const MSG_EMPTY = 0x15, MSG_BATTERY = 0x19, MSG_RIDE = 0x23, MSG_CLICK = 0x37;
+const V2_PLUS_MASK = 0x01000, V2_MINUS_MASK = 0x00100; // bit CLEARED = pressed
+
+const DEFAULTS = { plus: "k", minus: "i", repeatDelay: 0.5, repeatInterval: 0.25, swap: false };
+
+// ---------------------------------------------------------------- helpers
+const $ = id => document.getElementById(id);
+const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, "0")).join(" ");
+
+function log(text, cls = "") {
+  const el = $("log");
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="t">${t}</span> `;
+  const span = document.createElement("span");
+  span.className = cls; span.textContent = text;
+  line.appendChild(span);
+  el.appendChild(line);
+  while (el.childNodes.length > 400) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+// Minimal protobuf reader: top-level varint / bytes fields only.
+function parseProtobuf(buf) {
+  const fields = {};
+  let i = 0;
+  const varint = () => {
+    let result = 0, mul = 1, b;
+    do {
+      if (i >= buf.length) throw new RangeError();
+      b = buf[i++];
+      result += (b & 0x7f) * mul;
+      mul *= 128;
+    } while (b & 0x80);
+    return result;
+  };
+  try {
+    while (i < buf.length) {
+      const key = varint(), field = Math.floor(key / 8), wire = key & 7;
+      if (wire === 0) fields[field] = varint();
+      else if (wire === 2) { const len = varint(); fields[field] = buf.slice(i, i + len); i += len; }
+      else if (wire === 1) i += 8;
+      else if (wire === 5) i += 4;
+      else break;
+    }
+  } catch (_) { /* truncated message: keep what we have */ }
+  return fields;
+}
+
+// Returns {plus, minus} pressed state, or null if not a button message.
+function decodeButtons(data) {
+  if (!data.length) return null;
+  const type = data[0], body = data.slice(1);
+  if (type === MSG_CLICK) {             // Click v1: field 1 = plus, 2 = minus, 0 = pressed
+    const f = parseProtobuf(body);
+    return { plus: (f[1] ?? 0) === 0, minus: (f[2] ?? 0) === 0 };
+  }
+  if (type === MSG_RIDE) {              // Click v2: field 1 = bitmap, cleared bit = pressed
+    const bitmap = parseProtobuf(body)[1];
+    if (typeof bitmap !== "number") return null;
+    return { plus: (bitmap & V2_PLUS_MASK) === 0, minus: (bitmap & V2_MINUS_MASK) === 0 };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- settings
+let cfg = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("click2whoosh") || "{}") };
+
+function keysFor() {
+  return cfg.swap ? { plus: cfg.minus, minus: cfg.plus } : { plus: cfg.plus, minus: cfg.minus };
+}
+
+function renderCfg() {
+  $("cfgPlus").value = cfg.plus; $("cfgMinus").value = cfg.minus;
+  $("cfgDelay").value = cfg.repeatDelay; $("cfgInterval").value = cfg.repeatInterval;
+  $("cfgSwap").checked = cfg.swap;
+  const k = keysFor();
+  $("keyPlus").textContent = k.plus.length === 1 ? k.plus.toUpperCase() : k.plus;
+  $("keyMinus").textContent = k.minus.length === 1 ? k.minus.toUpperCase() : k.minus;
+}
+
+function saveCfg() {
+  cfg = {
+    plus: $("cfgPlus").value.trim() || DEFAULTS.plus,
+    minus: $("cfgMinus").value.trim() || DEFAULTS.minus,
+    repeatDelay: Math.max(0, parseFloat($("cfgDelay").value) || 0),
+    repeatInterval: Math.max(0.05, parseFloat($("cfgInterval").value) || DEFAULTS.repeatInterval),
+    swap: $("cfgSwap").checked,
+  };
+  localStorage.setItem("click2whoosh", JSON.stringify(cfg));
+  renderCfg();
+  sendConfig();
+}
+
+for (const id of ["cfgPlus", "cfgMinus", "cfgDelay", "cfgInterval", "cfgSwap"]) {
+  $(id).addEventListener("change", saveCfg);
+}
+$("resetCfg").onclick = () => { localStorage.removeItem("click2whoosh"); cfg = { ...DEFAULTS }; renderCfg(); sendConfig(); };
+
+// ---------------------------------------------------------------- key helper (WebSocket)
+let ws = null, wsOpen = false;
+let stats = { shifts: 0, net: 0 };
+
+function setHelper(state, text) {
+  $("helperDot").className = "dot " + state;
+  $("helperText").textContent = text;
+}
+
+function send(msg) {
+  if (wsOpen) ws.send(JSON.stringify(msg));
+}
+
+function sendConfig() {
+  send({ type: "config", keys: keysFor(), repeatDelay: cfg.repeatDelay, repeatInterval: cfg.repeatInterval });
+}
+
+function connectHelper() {
+  if (location.protocol === "file:") {
+    setHelper("bad", "Helper: open via http://localhost:8765");
+    return;
+  }
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { wsOpen = true; setHelper("ok", "Helper: ready"); log("Key helper connected", "s"); sendConfig(); };
+  ws.onclose = () => {
+    if (wsOpen) log("Key helper disconnected: is keyhelper.py still running?", "e");
+    wsOpen = false; setHelper("bad", "Helper: offline");
+    setTimeout(connectHelper, 2000);
+  };
+  ws.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === "tapped") {
+      stats.shifts++;
+      if (msg.reason !== "test") stats.net += msg.button === "plus" ? 1 : -1;
+      $("statShifts").textContent = stats.shifts;
+      $("statNet").textContent = (stats.net > 0 ? "+" : "") + stats.net;
+      $("statLast").textContent = msg.button === "plus" ? "▲ up" : "▼ down";
+      const pad = $(msg.button === "plus" ? "padPlus" : "padMinus");
+      pad.classList.remove("flash"); void pad.offsetWidth; pad.classList.add("flash");
+      log(`${msg.button === "plus" ? "Shift up" : "Shift down"} → '${msg.key}'${msg.reason === "press" ? "" : " (" + msg.reason + ")"}`);
+    } else if (msg.type === "error") {
+      log(msg.message, "e");
+    }
+  };
+}
+
+$("testPlus").onclick = () => { if (!wsOpen) return log("Key helper not connected", "e"); send({ type: "test", button: "plus", delay: 3 }); log("Test shift up in 3 s: focus MyWhoosh now"); };
+$("testMinus").onclick = () => { if (!wsOpen) return log("Key helper not connected", "e"); send({ type: "test", button: "minus", delay: 3 }); log("Test shift down in 3 s: focus MyWhoosh now"); };
+
+// ---------------------------------------------------------------- controllers (Web Bluetooth)
+const controllers = new Map();
+
+class ZwiftController {
+  constructor(device) {
+    this.device = device;
+    this.id = device.id;
+    this.name = device.name || "Zwift controller";
+    this.status = "connecting";
+    this.battery = null;
+    this.version = null;
+    this.state = { plus: false, minus: false };
+    this.removed = false;
+    this.retry = 0;
+    device.addEventListener("gattserverdisconnected", () => this.onDisconnected());
+  }
+
+  async connect() {
+    this.setStatus("connecting");
+    try {
+      const server = await this.device.gatt.connect();
+      let service;
+      try { service = await server.getPrimaryService(SERVICE_V2); this.version = 2; }
+      catch (_) { service = await server.getPrimaryService(SERVICE_V1); this.version = 1; }
+
+      this.rx = await service.getCharacteristic(CH_SYNC_RX);
+      const asyncCh = await service.getCharacteristic(CH_ASYNC);
+      const txCh = await service.getCharacteristic(CH_SYNC_TX);
+
+      asyncCh.addEventListener("characteristicvaluechanged", e => this.onAsync(e.target.value));
+      txCh.addEventListener("characteristicvaluechanged", e => this.onSyncTx(e.target.value));
+      await asyncCh.startNotifications();
+      await txCh.startNotifications();
+
+      await this.write(RIDE_ON);
+      if (this.version === 2) await this.write(CLICK_V2_START);
+
+      this.retry = 0;
+      this.setStatus("connected");
+      log(`${this.name} connected (Click v${this.version})`, "s");
+    } catch (err) {
+      log(`${this.name}: ${err.message}`, "e");
+      this.scheduleReconnect();
+    }
+  }
+
+  async write(bytes) {
+    if (this.rx.writeValueWithoutResponse) {
+      try { return await this.rx.writeValueWithoutResponse(bytes); } catch (_) { /* fall through */ }
+    }
+    return this.rx.writeValue(bytes);
+  }
+
+  onSyncTx(view) {
+    const data = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    const isRideOn = data.length >= 6 && RIDE_ON.every((b, i) => data[i] === b);
+    if (isRideOn) log(`${this.name}: handshake OK (${hex(data)})`, "s");
+    else if ($("debug").checked) log(`${this.name} sync  ${hex(data)}`);
+  }
+
+  onAsync(view) {
+    const data = new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
+    if ($("debug").checked && data[0] !== MSG_EMPTY) {
+      log(`${this.name} async ${hex(data)}  ${JSON.stringify(parseProtobuf(data.slice(1)), (k, v) => v instanceof Uint8Array ? hex(v) : v)}`);
+    }
+    if (data[0] === MSG_BATTERY && data.length > 1) {
+      this.battery = data[1]; renderControllers(); return;
+    }
+    const buttons = decodeButtons(data);
+    if (buttons) this.updateButtons(buttons);
+  }
+
+  updateButtons(buttons) {
+    let changed = false;
+    for (const b of ["plus", "minus"]) {
+      if (buttons[b] === this.state[b]) continue;
+      this.state[b] = buttons[b];
+      changed = true;
+      send({ type: buttons[b] ? "press" : "release", button: b, source: this.id });
+    }
+    if (changed) { renderControllers(); renderPads(); }
+  }
+
+  releaseAll() {
+    for (const b of ["plus", "minus"]) {
+      if (this.state[b]) send({ type: "release", button: b, source: this.id });
+      this.state[b] = false;
+    }
+    renderPads();
+  }
+
+  onDisconnected() {
+    this.releaseAll();
+    if (this.removed) return;
+    log(`${this.name} disconnected`, "e");
+    this.scheduleReconnect();
+  }
+
+  scheduleReconnect() {
+    if (this.removed) return;
+    this.setStatus("reconnecting");
+    const delay = Math.min(15000, 1500 * 2 ** this.retry++);
+    setTimeout(() => { if (!this.removed && !this.device.gatt.connected) this.connect(); }, delay);
+  }
+
+  remove() {
+    this.removed = true;
+    this.releaseAll();
+    if (this.device.gatt.connected) this.device.gatt.disconnect();
+    controllers.delete(this.id);
+    renderControllers();
+    log(`${this.name} removed`);
+  }
+
+  setStatus(s) { this.status = s; renderControllers(); }
+}
+
+async function addController() {
+  if (!navigator.bluetooth) return;
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [
+        { manufacturerData: [{ companyIdentifier: ZWIFT_COMPANY_ID }] },
+        { namePrefix: "Zwift" },
+      ],
+      optionalServices: [SERVICE_V1, SERVICE_V2],
+    });
+  } catch (err) {
+    if (err.name !== "NotFoundError") log(err.message, "e"); // NotFoundError = user cancelled
+    return;
+  }
+  if (controllers.has(device.id)) {
+    const c = controllers.get(device.id);
+    if (!device.gatt.connected) c.connect();
+    return;
+  }
+  const c = new ZwiftController(device);
+  controllers.set(device.id, c);
+  renderControllers();
+  c.connect();
+}
+
+// Re-attach previously allowed devices (needs Chrome's "Web Bluetooth new permissions backend" flag).
+async function restoreDevices() {
+  if (!navigator.bluetooth?.getDevices) return;
+  try {
+    for (const device of await navigator.bluetooth.getDevices()) {
+      if (controllers.has(device.id)) continue;
+      const c = new ZwiftController(device);
+      controllers.set(device.id, c);
+      log(`Waiting for ${c.name}... press a button on it`);
+      c.setStatus("waiting");
+      const ac = new AbortController();
+      device.addEventListener("advertisementreceived", () => { ac.abort(); c.connect(); }, { once: true });
+      device.watchAdvertisements?.({ signal: ac.signal }).catch(() => c.connect());
+      if (!device.watchAdvertisements) c.connect();
+    }
+  } catch (_) { /* not supported */ }
+}
+
+// ---------------------------------------------------------------- rendering
+function renderPads() {
+  let plus = false, minus = false;
+  for (const c of controllers.values()) { plus ||= c.state.plus; minus ||= c.state.minus; }
+  $("padPlus").classList.toggle("on", plus);
+  $("padMinus").classList.toggle("on", minus);
+}
+
+function renderControllers() {
+  const list = $("ctrlList");
+  list.innerHTML = "";
+  if (!controllers.size) {
+    list.innerHTML = '<div class="empty">No controller connected yet.</div>';
+  }
+  let connected = 0;
+  for (const c of controllers.values()) {
+    if (c.status === "connected") connected++;
+    const dotCls = { connected: "ok", connecting: "warn", reconnecting: "warn", waiting: "warn" }[c.status] || "bad";
+    const el = document.createElement("div");
+    el.className = "ctrl";
+    el.innerHTML = `
+      <span class="dot ${dotCls}"></span>
+      <div><div class="name"></div><div class="meta"></div></div>
+      <div class="btns">
+        <span class="mini m ${c.state.minus ? "on" : ""}">−</span>
+        <span class="mini p ${c.state.plus ? "on" : ""}">+</span>
+        <button title="Disconnect and forget">✕</button>
+      </div>`;
+    el.querySelector(".name").textContent = c.name;
+    el.querySelector(".meta").textContent = [
+      c.status,
+      c.version ? `Click v${c.version}` : null,
+      c.battery != null ? `battery ${c.battery}%` : null,
+    ].filter(Boolean).join(" · ");
+    el.querySelector("button").onclick = () => c.remove();
+    list.appendChild(el);
+  }
+  $("bleDot").className = "dot " + (connected ? "ok" : controllers.size ? "warn" : "");
+  $("bleText").textContent = connected ? `${connected} controller${connected > 1 ? "s" : ""} connected`
+                            : controllers.size ? "Connecting…" : "No controller";
+}
+
+// ---------------------------------------------------------------- init
+$("addBtn").onclick = addController;
+$("clearLog").onclick = () => { $("log").innerHTML = ""; };
+
+if (!navigator.bluetooth) {
+  const b = $("banner");
+  b.style.display = "block";
+  b.textContent = window.isSecureContext
+    ? "Web Bluetooth is not available in this browser. Use Chrome or Edge on macOS, Windows or ChromeOS (and give the browser Bluetooth permission)."
+    : "Web Bluetooth needs a secure page: open it via http://localhost:8765 (started by keyhelper.py).";
+  $("addBtn").disabled = true;
+}
+
+renderCfg();
+renderControllers();
+connectHelper();
+restoreDevices();
+log("Ready. Start keyhelper.py, connect your Click, then focus MyWhoosh.");
+</script>
+</body>
+</html>
